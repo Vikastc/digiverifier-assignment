@@ -60,7 +60,8 @@ export interface ValidationResult {
 
 // Error codes from the Validator that signal a stale local cache
 // (triggers a targeted refresh + one retry, not a user-facing error)
-export const STALE_CACHE_CODES = new Set(['UNKNOWN_SEGMENT', 'UNKNOWN_ATTRIBUTE']);
+// ponytail: real API uses PascalCase — spec example showed SCREAMING_SNAKE which is wrong.
+export const STALE_CACHE_CODES = new Set(['UnknownSegment', 'UnknownAttribute']);
 
 // ─── Cache metadata ────────────────────────────────────────────────────────
 export interface CacheMeta {
