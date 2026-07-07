@@ -1,0 +1,21 @@
+{
+  "type": "AND",
+  "children": [
+    {
+      "type": "segment",
+      "key": "premium_subscribers"
+    },
+    {
+      "type": "attribute",
+      "attribute": "country",
+      "operator": "=",
+      "value": "UK"
+    },
+    {
+      "type": "attribute",
+      "attribute": "last_login_at",
+      "operator": ">=",
+      "value": "2026-06-07T00:00:00Z"
+    }
+  ]
+}
