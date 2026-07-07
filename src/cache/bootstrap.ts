@@ -1,5 +1,7 @@
 import db from '../db';
 import dotenv from 'dotenv';
+import { randomUUID } from 'crypto';
+import { log } from '../logger';
 
 dotenv.config();
 
@@ -151,8 +153,12 @@ async function syncSegmentsFromUsers(since?: string): Promise<string> {
 
 // ─── Public: cold bootstrap (full crawl) ──────────────────────────────────
 export async function bootstrap(): Promise<void> {
+  const traceId = randomUUID();
+  const t0 = Date.now();
+
   if (isCacheValid()) {
     console.log('[bootstrap] Cache is fresh (within TTL). Skipping bootstrap.');
+    log({ trace_id: traceId, timestamp: new Date().toISOString(), event: 'bootstrap', cache_hit: true, skipped: true, latency_ms: Date.now() - t0 });
     return;
   }
 
@@ -175,6 +181,7 @@ export async function bootstrap(): Promise<void> {
   const attrCount = (db.prepare('SELECT COUNT(*) as n FROM attributes').get() as any).n;
   const segCount = (db.prepare('SELECT COUNT(*) as n FROM segments_catalog').get() as any).n;
   console.log(`[bootstrap] Done. ${attrCount} attributes, ${segCount} segments. TTL: ${TTL}s`);
+  log({ trace_id: traceId, timestamp: new Date().toISOString(), event: 'bootstrap', cache_hit: false, skipped: false, latency_ms: Date.now() - t0, attr_count: attrCount, seg_count: segCount });
 }
 
 // ─── Public: incremental sync (called on validator stale-cache rejection) ──

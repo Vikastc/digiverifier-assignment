@@ -2,6 +2,7 @@ import db from '../db';
 import { refreshCache, getCacheMeta } from '../cache/bootstrap';
 import { callValidator, isCacheStaleError } from '../validator/client';
 import { CachedAttribute, CachedSegment, TreeNode, ValidationError, ValidationResult } from '../types';
+import { log } from '../logger';
 
 type ToolResult = unknown;
 
@@ -96,7 +97,8 @@ export function getAttribute(id: string): CachedAttribute | null {
   return row ? parseAttribute(row) : null;
 }
 
-export async function proposeTree(tree: TreeNode): Promise<ValidationResult & { tree?: TreeNode }> {
+export async function proposeTree(tree: TreeNode, traceId?: string): Promise<ValidationResult & { tree?: TreeNode }> {
+  const t0 = Date.now();
   const localErrors = localPreCheck(tree);
   if (localErrors.length) return { ok: false, errors: localErrors, warnings: [] };
 
@@ -109,17 +111,23 @@ export async function proposeTree(tree: TreeNode): Promise<ValidationResult & { 
     };
   }
 
+  let cacheHit = true;
   let result = await callValidator(tree, meta.segments_cache_timestamp);
   if (!result.ok && isCacheStaleError(result.errors)) {
+    cacheHit = false;
     await refreshCache();
     meta = getCacheMeta();
     result = await callValidator(tree, meta?.segments_cache_timestamp ?? '');
   }
 
+  if (traceId) {
+    log({ trace_id: traceId, timestamp: new Date().toISOString(), event: 'propose_tree', latency_ms: Date.now() - t0, cache_hit: cacheHit, ok: result.ok });
+  }
+
   return { ...result, tree: result.ok ? tree : undefined };
 }
 
-export async function runTool(name: string, rawArguments: string): Promise<ToolResult> {
+export async function runTool(name: string, rawArguments: string, traceId?: string): Promise<ToolResult> {
   const args = JSON.parse(rawArguments || '{}') as Record<string, unknown>;
   switch (name) {
     case 'list_segments':
@@ -131,7 +139,7 @@ export async function runTool(name: string, rawArguments: string): Promise<ToolR
       return { attribute: id ? getAttribute(id) : null };
     }
     case 'propose_tree':
-      return proposeTree(args.tree as TreeNode);
+      return proposeTree(args.tree as TreeNode, traceId);
     default:
       return { ok: false, errors: [{ path: '$', code: 'UnknownTool', message: `Unknown tool: ${name}` }] };
   }

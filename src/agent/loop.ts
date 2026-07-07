@@ -1,8 +1,10 @@
 import OpenAI from 'openai';
+import { randomUUID } from 'crypto';
 import db from '../db';
 import { ConversationStatus, TreeNode } from '../types';
 import { SYSTEM_PROMPT } from './prompts';
 import { runTool, toolDefinitions } from './tools';
+import { log } from '../logger';
 
 type Message = OpenAI.Chat.Completions.ChatCompletionMessageParam;
 
@@ -42,13 +44,17 @@ export function getConversation(id: string) {
 }
 
 export async function runAgentTurn(conversationId: string, userMessage: string): Promise<AgentTurnResult> {
+  const traceId = randomUUID();
+  const t0 = Date.now();
   const row = getConversationRow(conversationId);
   const messages = JSON.parse(row.messages) as Message[];
   let treeDraft = row.tree_draft ? JSON.parse(row.tree_draft) as TreeNode : null;
-  let status: ConversationStatus = ConversationStatus.ACTIVE;
+  let status: ConversationStatus = row.status;
 
   messages.push({ role: 'user', content: userMessage });
+  persistConversation(conversationId, messages, treeDraft, status); // save user turn before network call
 
+  let toolRounds = 0;
   for (let i = 0; i < MAX_TOOL_ROUNDS; i++) {
     const completion = await getOpenAI().chat.completions.create({
       model: MODEL,
@@ -65,13 +71,15 @@ export async function runAgentTurn(conversationId: string, userMessage: string):
     if (!message.tool_calls?.length) {
       const reply = typeof message.content === 'string' ? message.content : '';
       persistConversation(conversationId, messages, treeDraft, status);
+      log({ trace_id: traceId, timestamp: new Date().toISOString(), event: 'agent_turn', conversation_id: conversationId, latency_ms: Date.now() - t0, tool_rounds: toolRounds, status });
       return { reply, tree_draft: treeDraft, status };
     }
 
+    toolRounds++;
     for (const call of message.tool_calls) {
       if (call.type !== 'function') continue;
 
-      const result = await runTool(call.function.name, call.function.arguments);
+      const result = await runTool(call.function.name, call.function.arguments, traceId);
       messages.push({
         role: 'tool',
         tool_call_id: call.id,
@@ -88,6 +96,7 @@ export async function runAgentTurn(conversationId: string, userMessage: string):
   const reply = 'I need to simplify the request before validating. Please restate the targeting rule in one sentence.';
   messages.push({ role: 'assistant', content: reply });
   persistConversation(conversationId, messages, treeDraft, status);
+  log({ trace_id: traceId, timestamp: new Date().toISOString(), event: 'agent_turn', conversation_id: conversationId, latency_ms: Date.now() - t0, tool_rounds: toolRounds, status, max_rounds_hit: true });
   return { reply, tree_draft: treeDraft, status };
 }
 
