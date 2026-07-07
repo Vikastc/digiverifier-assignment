@@ -7,7 +7,7 @@
     "dev:backend": "nodemon --exec ts-node src/index.ts",
     "dev": "concurrently \"npm run dev:backend\" \"cd web && npm run dev\"",
     "build": "tsc",
-    "test": "jest --runInBand --forceExit"
+    "test": "ts-node tests/bootstrap.check.ts && ts-node tests/tools.check.ts"
   },
   "dependencies": {
     "better-sqlite3": "^11.0.0",

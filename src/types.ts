@@ -35,7 +35,7 @@ export interface AttributeNode {
   type: 'attribute';
   attribute: string;
   operator: string;
-  value: string | number | boolean;
+  value: unknown;
 }
 
 export interface BooleanNode {
