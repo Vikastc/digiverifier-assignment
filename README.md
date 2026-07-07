@@ -24,7 +24,7 @@ Open **http://localhost:3000** in your browser.
 |----------|----------|-------------|
 | `BEARER_TOKEN` | ✅ | Token for the remote Decision Tree API |
 | `OPENAI_API_KEY` | ✅ | OpenAI key for the agent |
-| `OPENAI_MODEL` | optional | Model to use (default: `gpt-4.1`) |
+| `OPENAI_MODEL` | optional | Model to use (default: `gpt-5.4-mini`) |
 | `API_BASE_URL` | optional | Remote API base URL |
 | `PORT` | optional | Backend port (default: `3001`) |
 | `DB_PATH` | optional | SQLite path (default: `./data/db.sqlite`) |
