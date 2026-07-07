@@ -187,13 +187,13 @@ export async function refreshCache(): Promise<void> {
   // For segments, use the watermark if we have one, else fall back to full crawl
   const watermark = await syncSegmentsFromUsers(meta?.last_user_watermark ?? undefined);
 
-  // Update the watermark; keep segments_cache_timestamp and last_bootstrap_at unchanged
-  // so TTL is still based on the original cold bootstrap time (refresh is reactive, not a reset)
+  // Update the sync timestamp and watermark; keep last_bootstrap_at unchanged
+  // so TTL is still based on the original cold bootstrap time (refresh is reactive, not a reset).
   db.prepare(`
     UPDATE cache_metadata
-    SET last_user_watermark = ?
+    SET segments_cache_timestamp = ?, last_user_watermark = ?
     WHERE id = 1
-  `).run(watermark || null);
+  `).run(new Date().toISOString(), watermark || null);
 
   console.log('[bootstrap] Cache refreshed.');
 }
